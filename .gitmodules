@@ -1,0 +1,9 @@
+[submodule "apps/be"]
+	path = apps/be
+	url = https://github.com/cyberk-dev/vibe_amb_be
+[submodule "apps/fe"]
+	path = apps/fe
+	url = https://github.com/cyberk-dev/vibe_amb_fe
+[submodule "apps/sc"]
+	path = apps/sc
+	url = https://github.com/cyberk-dev/vibe_amb_sc
