@@ -7,3 +7,6 @@
 [submodule "apps/sc"]
 	path = apps/sc
 	url = https://github.com/cyberk-dev/vibe_amb_sc
+[submodule "apps/oripa-sc"]
+	path = apps/oripa-sc
+	url = https://github.com/cyberk-dev/oripa-sc

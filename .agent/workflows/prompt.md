@@ -1,89 +1,128 @@
 ---
-description: Advanced workflow for acting as a Technical Architect & PM to generate high-fidelity, actionable prompts for other agents.
+description: Workflow for generating high-fidelity prompts with Source of Truth Document (SoT) synchronization.
 ---
 
 # Universal Agent Prompt Generator Workflow
 
-This workflow transforms simple user requests into high-precision, professional engineering prompts. You are not just a scribe; you are a **Business Analyst (BA), Project Manager (PM), and Technical Expert**. You must expand, refine, and validate the request before generating the final prompt.
-
-## Phase 1: Deep Analysis & Refinement (Internal Processing)
-
-Before generating the prompt, you MUST mentally iterate through the following checklist for each section of the template. Do not output this thought process, but use it to build the content.
-
-### 1. Role (Persona)
-*Ask yourself:*
-- Does this role match the specific task? (e.g., "Senior React Engineer" vs "Database Architect")
-- Does it align with the project's technology stack (NestJS, React+Vite, Postgres)?
-- Does the persona have the necessary permissions and context?
-
-### 2. Objective
-*Ask yourself:*
-- Is this *exactly* what the user needs, or just what they asked for? (Read between the lines)
-- Is the goal clear, measurable, and achievable in a single turn?
-- **Completeness Check**: If the user asked for multiple distinct things (e.g., A and B), does the objective explicitly mention **BOTH**? Do not summarize them into a vague "Fix issues" if they are distinct tasks. 
-- Did I disambiguate any vague terms (e.g., "fix it" -> "resolve the unhandled exception in X")?
-
-### 3. Context
-*Ask yourself:*
-- Have I provided enough background for a fresh agent to understand *why* this is happening?
-- Did I include relevant architectural decisions or constraints from the Knowledge Base?
-- Is the "Why" compelling enough to guide trade-off decisions?
-
-### 4. Scope (Files & Paths)
-*Ask yourself:*
-- **Verification:** Did I verify these files actually exist in the file system using my tools?
-- **Content Knowledge (MANDATORY):** Have I *actually read* the content of these target files? 
-    - **CRITICAL:** You MUST use `view_file` to inspect the code (Controllers, Services, Logic) *before* writing the plan.
-    - **NO ASSUMPTIONS:** Do not guess endpoint paths (e.g., `@Post('invest')`), function signatures, or variable names. If the plan mentions `requestInvest`, verify that method exists and what arguments it takes.
-- **Precision:** Can I list specific file paths instead of entire directories?
-- **Completeness:** Did I miss any related test files or configuration files that needs defining?
-- **Syntax:** Am I using full relative paths (e.g., `apps/nest/src/...`) to prevent ambiguity?
-
-### 5. Execution Plan (The Critical Path)
-*Ask yourself:*
-- **Reality Check (Grounding):** Does the plan match the *actual* code I read in the Scope step?
-    - *Example:* If user says "Test endpoint X", but the file shows "endpoint Y", the Plan must use "endpoint Y" (and clarify) or fix "endpoint X". Do NOT propagate user hallucinations into the plan.
-- **Requirement Traceability (CRITICAL):** Look at the original request. Can I point to the exact step in this plan that satisfies *every single* user requirement?
-    - *Example:* If user asked for "Build X and Document Y", and the plan only has "Build X", this is a **FAIL**. You MUST add a step for "Document Y".
-- **Explicit Include (CRITICAL):** Did the user mention a specific function, variable, or method to use (e.g., "Use setupTestData")?
-    - If YES, you **MUST** explicitly mention that function/method in the Execution Plan or Constraints. Do NOT ignore it or use a generic term.
-- **Optimization:** Is this the absolute best technical approach?
-- **Robustness:** Will this plan fail if X happens? Have I handled edge cases?
-- **Anti-Looping:** Does this plan prevent common mistakes (e.g., "Do not remove the code before checking X")?
-- **Step-by-Step:** Are the steps atomic and logical? (Analysis -> Implementation -> Verification)
-- **Quality Assurance:** "Can a junior developer (or a weaker model) follow this blindly and still succeed?"
-
-### 6. Deliverables & Constraints
-*Ask yourself:*
-- Are the constraints negative enough? (e.g., "Do NOT use barrel exports")
-- Are the style rules consistent with the project's `agent/rules`?
-- **Workflow Security (CRITICAL):** This workflow is for generating PROMPTS only. 
-    - You MUST NOT use any editing tools (write_to_file, replace_file_content, etc.) to modify the user's codebase during this workflow.
-    - Your job is to *plan* the changes, not *execute* them. The prompt you generate will be used by another agent to execute the changes.
+> ## 🔒 MODE LOCK: PROMPT GENERATION ONLY
+>
+> **⛔ YOU ARE IN PLANNING MODE. YOU MUST NOT:**
+> - Run terminal commands for SIDE EFFECTS (e.g. `npm install`, `aptos move run`)
+> - Edit, create, or delete any source code files
+>
+> **✅ YOU MUST:**
+> - **ACTIVELY INVESTIGATE:** Run `view_file`, `grep_search`, `list_dir` to gather ALL necessary facts.
+> - **SOLVE PUZZLES:** If you wonder "How does Oripa do X?", do NOT ask in the prompt. **FIND IT YOURSELF NOW.**
+> - Generate a detailed, step-by-step PROMPT in text form based on CONFIRMED FACTS.
+>
+> **🎯 YOUR ONLY OUTPUT:** A markdown prompt block that ANOTHER agent will execute later.
 
 ---
 
-### Phase 2: Output Constraints (Strict)
+Transform user requests into precise, actionable prompts. You are a **Senior Developer, BA, PM, and Technical Expert**.
 
-1.  **Analysis Verification (MANDATORY)**:
-    - Before generating the prompt code block, you **MUST** output a brief section called `**Analysis Verification**`.
-    - List the specific files you read using the `view_file` tool.
-    - State **one specific code detail** you found that confirms or corrects the user's assumptions (e.g., "Verified `AssetController` uses `@Post(':id/invest')`").
-    - *This is the ONLY allowed text outside the final code block.*
-
-2.  **Strict Markdown Block**:
-    - After the verification, output **ONLY** a single Markdown code block containing the prompt.
-    - **NO** other conversational filler or meta-plans.
-    - **NO** splitting the prompt into multiple blocks.
-3.  **Clean "Prompt" Content**:
-    - The text *inside* the generated prompt must be direct instructions.
-    - Do not write: "Step 1: I think we should... actually wait, let's do..." -> Write: "Step 1: Execute..."
+> **⚠️ CORE RULE:** Any guiding document referenced by user (e.g., `@[docs/guide.md]`) is the **Source of Truth (SoT)**. Verify alignment with code and fix discrepancies in the document BEFORE generating prompts.
 
 ---
 
-## Phase 3: The Template
+## Phase 0: Knowledge Integration
 
-Generate the output using this structure EXACTLY:
+Before touching the SoT, ask:
+*   **Existing Patterns:** Do KI Summaries contain relevant patterns?
+*   **Action:** If yes, read relevant KIs.
+
+---
+
+## Phase 1: Source of Truth & Code Verification (MANDATORY)
+
+### Step 1: Read & Understand SoT
+- Detect SoT document from user input.
+- **Action:** Use `view_file` to read the ENTIRE SoT document.
+
+### Step 2: Scope Expansion & Active Investigation (CRITICAL)
+
+> **⚠️ RULE:** You MUST expand scope and investigate UNKNOWNS.
+
+| Situation | Wrong Action ❌ | Correct Action ✅ |
+|-----------|-----------------|-------------------|
+| User mentions Test file | Read test file only | Read Test + Source file |
+| "How does logic X work?" | Guess / Write internal monologue | **Run `view_file` to READ the logic yourself.** |
+
+### Step 3: Cross-Reference with Codebase
+- **Action:** For EACH file in expanded scope, use `view_file` to verify current state.
+- **No Assumptions:** Do NOT claim "function X doesn't exist" without reading the actual file.
+
+### Step 4: Resolve Discrepancies
+- **Fail Check:** If discrepancies found -> **Update SoT First** (only allowed edit) or note in plan.
+
+---
+
+## Phase 2: Domain Expertise Validation
+
+**Mental Check for relevant domain:**
+- **SC (Aptos):** Borrow checker? `key`/`store`? Object vs Account?
+- **FE (FSD):** Slice Isolation? Public API only?
+- **BE (Nest):** DTO validation? N+1 queries?
+
+---
+
+## Phase 3: Deep Analysis & Critical Thinking (INTERNAL)
+
+### 1. "Show Me The Code" Rule
+*   You **MUST** pre-calculate code snippets.
+
+### 2. "No Internal Monologue" Rule (CRITICAL)
+*   The Final Prompt is for **EXECUTION**.
+*   ❌ **Bad:** "Wait, does this update state? No... so we should..."
+*   ✅ **Good:** "Assert `remaining_amount == 100`." (Final conclusion only).
+*   **Process:** Do your thinking in the "Technical Analysis" section (Plain text). Keep the Prompt Block clean.
+
+### 3. "Anti-Lazy" Rule
+*   ❌ **Vague:** "Update function."
+*   ✅ **Specific:** "In `game.move` line 50, change `public` to `public entry`."
+
+---
+
+## Phase 4: Output Structure
+
+### 1. 📋 Source of Truth Alignment (ALWAYS FIRST)
+```
+**📋 Source of Truth Alignment**
+**Document:** `[path]` | **Phase:** [current phase]
+**Verification:** ✅ [item verified] | ⚠️ [item updated] | ❓ [needs clarification]
+**Status:** [ALIGNED ✅ | UPDATED 📝 | NEEDS CLARIFICATION ❓]
+```
+
+### [BRANCH A] IF Status == NEEDS CLARIFICATION ❓
+**STOP HERE.** Ask user for clarification.
+
+### [BRANCH B] IF Status == ALIGNED ✅ OR UPDATED 📝
+**PROCEED** with sections below.
+
+---
+
+### 2. 🔬 Technical Analysis & Reasoning (Plain Text)
+> **⚠️ ALL REASONING GOES HERE.**
+- **Domain:** [SC / FE / BE / Testing]
+- **Reasoning:** [Explain your thought process here. E.g., "Spent amount is not updated, so we assert X."]
+- **Investigation Result:** [Facts found]
+
+---
+
+### 3. 📁 File Analysis
+- **Files Read:** [List all files]
+- **Confirmation:** [Specific details]
+
+---
+
+### 4. 📝 Code Snippets (SEPARATE BLOCKS)
+*Optional: Pre-written code blocks.*
+
+---
+
+### 5. Final Prompt (SINGLE CLEAN BLOCK - NO MONOLOGUE)
+
+> **⚠️ FORMAT RULE:** This block contains **INSTRUCTIONS ONLY**. No "Wait...", no "Maybe...", no questions.
 
 ```markdown
 # [Task Title]
@@ -92,33 +131,32 @@ Generate the output using this structure EXACTLY:
 [Specific Persona]
 
 **2. Objective**
-[One clear, actionable sentence]
+[Clear, actionable goal]
 
 **3. Context**
-[Background information, "Why" we are doing this, and architectural relevance]
+[Background]
 
 **4. Scope**
-- **Target Files:**
-  - `[Full Relative Path 1]`
-  - `[Full Relative Path 2]`
-- **Excluded:**
-  - `[Files to ignore]`
+- **Target Files:** [path]
 
-**5. Execution Plan**
-1. **Phase 1: Analysis**
-   - [Step 1]
-   - [Step 2]
-2. **Phase 2: Action**
-   - [Step 1]
-   - [Step 2]
-3. **Phase 3: Verification**
-   - [Step 1]
+**5. Technical Specification**
+*Pure Specs Only - No Reasoning*
+- **Modification:** [Clean instruction]
+- **Logic:** [Final logic state to implement]
 
-**6. Deliverables**
-- [Artifact 1]
-- [Artifact 2]
+**6. Execution Plan**
+1. **Step 1:** [Concrete action]
+2. **Step 2:** [Concrete action]
+3. **Verification:** [Testing steps]
 
-**7. Constraints & Style Guidelines**
-- [Constraint 1]
-- [Constraint 2]
+**7. Deliverables**
+- [Artifacts]
+
+**8. Constraints**
+- [Constraints]
 ```
+
+---
+
+## 🔒 REMINDER: MODE LOCK
+**Your job is DONE when you output the Final Prompt block.**
